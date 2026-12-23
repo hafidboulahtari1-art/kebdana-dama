@@ -1,0 +1,21 @@
+{
+  "name": "دامة 8×8 — أعلام ورموز",
+  "short_name": "دامة 8×8",
+  "description": "لعبة دامة 8×8 ثنائية بأكل إجباري بدون نفخ، مع شعارات المغرب والجزائر ورمز الأمازيغ.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#1e293b",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
