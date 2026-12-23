@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>دامة 8×8</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#1e293b" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" type="image/png" href="./icon.png" />
+  <link rel="apple-touch-icon" href="./icon.png" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #334155;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --light-sq: #e2c799;
+      --dark-sq: #6b4423;
+      --accent: #f59e0b;
+      --win: #22c55e;
+      --lose: #ef4444;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: radial-gradient(circle at top, #1e293b, var(--bg));
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      gap: 8px;
+    }
+
+    .stage {
+      width: min(95vw, 540px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .top-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .settings-btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 10px;
+      padding: 7px 16px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .settings-btn:hover { filter: brightness(1.08); }
+
+    .player-slot {
+      width: min(100%, 460px);
+      background: var(--panel);
+      border: 2px solid transparent;
+      border-radius: 14px;
+      padding: 7px 10px;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 10px;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+
+    .player-slot.active {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .flag-picker-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mini-token {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 2px solid rgba(255,255,255,0.45);
+      flex-shrink: 0;
+      background: #090d16;
+    }
+
+    .mini-token img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .flag-select {
+      width: 104px;
+      padding: 4px 6px;
+      font-size: 0.78rem;
+      border-radius: 8px;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.16);
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .name-input {
+      width: 100%;
+      padding: 6px 10px;
+      border-radius: 9px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(15, 23, 42, 0.72);
+      color: var(--text);
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-align: center;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .name-input:focus { border-color: var(--accent); }
+
+    .auto-score {
+      min-width: 40px;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: var(--accent);
+      font-weight: 800;
+      font-size: 1rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .board-wrap {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      padding: 9px;
+      background: #2b180b;
+      border-radius: 18px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.45);
+      border: 2px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .board {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      border-radius: 10px;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+
+    .sq {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+
+    .sq.light { background: var(--light-sq); }
+    .sq.dark { background: var(--dark-sq); }
+
+    .sq.last-move { box-shadow: inset 0 0 0 3px rgba(245, 158, 11, 0.75); }
+
+    .sq.valid-move::after {
+      content: "";
+      width: 30%;
+      height: 30%;
+      border-radius: 50%;
+      background: rgba(34, 197, 94, 0.85);
+      box-shadow: 0 0 0 3px rgba(255,255,255,0.45);
+    }
+
+    .sq.valid-capture::after {
+      content: "";
+      width: 78%;
+      height: 78%;
+      border-radius: 50%;
+      border: 4px solid #ef4444;
+      background: rgba(239, 68, 68, 0.22);
+    }
+
+    .piece {
+      width: 82%;
+      height: 82%;
+      border-radius: 50%;
+      position: relative;
+      overflow: hidden;
+      border: 3px solid rgba(255,255,255,0.75);
+      box-shadow: 0 5px 10px rgba(0,0,0,0.45), inset 0 2px 4px rgba(255,255,255,0.35);
+      background: #090d16;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .piece img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .piece img.zoom-morocco,
+    .mini-token img.zoom-morocco {
+      transform: scale(1.34);
+    }
+
+    .piece img.zoom-city,
+    .mini-token img.zoom-city {
+      transform: scale(1.30);
+    }
+
+    .piece.forced {
+      box-shadow: 0 0 0 3px #ef4444, 0 0 14px rgba(239, 68, 68, 0.85);
+      animation: pulse 1.1s infinite alternate;
+    }
+
+    .piece.selected {
+      transform: scale(1.08);
+      box-shadow: 0 0 0 4px var(--accent), 0 8px 18px rgba(0,0,0,0.55);
+    }
+
+    .piece.king {
+      border-color: #facc15;
+      box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.85), 0 6px 14px rgba(0,0,0,0.55);
+    }
+
+    .crown {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      font-size: clamp(14px, 3.2vw, 26px);
+      color: #fef08a;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.95);
+    }
+
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.05); }
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: min(94vw, 390px);
+      background: var(--panel);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 20px 45px rgba(0,0,0,0.55);
+      max-height: 88dvh;
+    }
+
+    .modal.wide { width: min(96vw, 680px); }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: 0.96rem;
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .modal-btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .modal-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .modal-btn.full { grid-column: 1 / -1; }
+    .modal-note { font-size: 0.78rem; color: var(--muted); text-align: center; min-height: 18px; }
+
+    .pin-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 1rem;
+      text-align: center;
+      letter-spacing: 0.25em;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .pin-input:focus { border-color: var(--accent); }
+
+    .archive-wrap {
+      overflow: auto;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: #0f172a;
+    }
+
+    table.archive-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      text-align: center;
+    }
+
+    table.archive-table th,
+    table.archive-table td {
+      padding: 8px 6px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      white-space: nowrap;
+    }
+
+    table.archive-table th {
+      background: var(--panel-2);
+      color: var(--accent);
+      font-weight: 700;
+      position: sticky;
+      top: 0;
+    }
+
+    .win-name { color: var(--win); font-weight: 800; }
+    .lose-name { color: var(--lose); font-weight: 800; }
+    .draw-name { color: var(--muted); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="top-bar">
+      <button id="btn-flip" class="settings-btn" type="button">قلب الرقعة</button>
+      <button id="btn-settings" class="settings-btn" type="button">الإعدادات</button>
+    </div>
+
+    <div id="slot-2" class="player-slot">
+      <div class="flag-picker-wrap">
+        <div id="mini-2" class="mini-token"></div>
+        <select id="flag-p2" class="flag-select" aria-label="رمز اللاعب 2"></select>
+      </div>
+      <input id="name-input-2" class="name-input" type="text" maxlength="20" placeholder="اسم اللاعب 2" aria-label="اسم اللاعب 2" />
+      <div id="score-2" class="auto-score" title="النتيجة التلقائية">0</div>
+    </div>
+
+    <div class="board-wrap">
+      <div id="board" class="board" role="grid" aria-label="رقعة الدامة"></div>
+    </div>
+
+    <div id="slot-1" class="player-slot active">
+      <div class="flag-picker-wrap">
+        <div id="mini-1" class="mini-token"></div>
+        <select id="flag-p1" class="flag-select" aria-label="رمز اللاعب 1"></select>
+      </div>
+      <input id="name-input-1" class="name-input" type="text" maxlength="20" placeholder="اسمي" aria-label="اسم اللاعب 1" />
+      <div id="score-1" class="auto-score" title="النتيجة التلقائية">0</div>
+    </div>
+  </div>
+
+  <div id="pin-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="رمز الإعدادات">
+    <div class="modal">
+      <div class="modal-header">
+        <span>رمز الإعدادات السري</span>
+        <button id="btn-close-pin" class="modal-btn" type="button" style="padding:4px 10px;">✕</button>
+      </div>
+      <input id="pin-input" class="pin-input" type="password" inputmode="numeric" maxlength="10" placeholder="••••" autocomplete="off" />
+      <div class="modal-actions">
+        <button id="btn-unlock-pin" class="modal-btn full" type="button">فتح الإعدادات</button>
+      </div>
+      <div id="pin-note" class="modal-note"></div>
+    </div>
+  </div>
+
+  <div id="settings-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="الإعدادات">
+    <div class="modal">
+      <div class="modal-header">
+        <span>الإعدادات</span>
+        <button id="btn-close-settings" class="modal-btn" type="button" style="padding:4px 10px;">✕</button>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-undo" class="modal-btn" type="button" disabled>تراجع</button>
+        <button id="btn-restart" class="modal-btn" type="button">مباراة جديدة</button>
+        <button id="btn-sound" class="modal-btn" type="button">الصوت: تشغيل</button>
+        <button id="btn-reset-scores" class="modal-btn" type="button">تصفير النتيجة</button>
+        <button id="btn-archive" class="modal-btn full" type="button">الأرشيف</button>
+        <button id="btn-copy-link" class="modal-btn full" type="button">نسخ رابط الغرفة</button>
+        <button id="btn-lock-settings" class="modal-btn full" type="button">قفل الإعدادات</button>
+      </div>
+      <div id="room-note" class="modal-note"></div>
+    </div>
+  </div>
+
+  <div id="archive-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="الأرشيف">
+    <div class="modal wide">
+      <div class="modal-header">
+        <span>أرشيف النتائج</span>
+        <button id="btn-close-archive" class="modal-btn" type="button" style="padding:4px 10px;">✕</button>
+      </div>
+      <div class="archive-wrap">
+        <table class="archive-table">
+          <thead>
+            <tr>
+              <th>التاريخ والتوقيت</th>
+              <th>الاسم 1</th>
+              <th>عدد المقابلات</th>
+              <th>النتيجة</th>
+              <th>الاسم 2</th>
+            </tr>
+          </thead>
+          <tbody id="archive-body"></tbody>
+        </table>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-clear-archive" class="modal-btn full" type="button">مسح الأرشيف</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+    import { getDatabase, ref, set, onValue, get } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyC--_Mp7hhJr4lrKTcwi6o6_BrD6TXG8Oo",
+      authDomain: "dama-8x8-online.firebaseapp.com",
+      databaseURL: "https://dama-8x8-online-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "dama-8x8-online",
+      storageBucket: "dama-8x8-online.firebasestorage.app",
+      messagingSenderId: "777678793506",
+      appId: "1:777678793506:web:211df5152dec8215bc937b",
+      measurementId: "G-4Y5YFTDEZ5"
+    };
+
+    const SETTINGS_PIN = '0001';
+    const PIN_UNLOCK_KEY = 'dama_settings_unlocked_v1';
+
+    const PIECE_THEMES = {
+      morocco: { label: 'المغرب', src: './marocco.png' },
+      amazigh: { label: 'الأمازيغ', src: './amazigh.png' },
+      algeria: { label: 'الجزائر', src: './algeria.png' },
+      realmadrid: { label: 'ريال مدريد', src: './realmadrid.png' },
+      barcelona: { label: 'برشلونة', src: './barcelona.png' },
+      atleticomadrid: { label: 'أتلتيكو مدريد', src: './atleticomadrid.png' },
+      bayernmunchen: { label: 'بايرن ميونخ', src: './bayernmunchen.png' },
+      manchestercity: { label: 'مانشستر سيتي', src: './manchestercity.png' },
+      psg: { label: 'باريس سان جيرمان', src: './psg.png' },
+      berkan: { label: 'نهضة بركان', src: './berkan.png' },
+      zalij1: { label: 'زليج 1', src: './zalijmaroc-1.png' },
+      zalij2: { label: 'زليج 2', src: './zalijmaroc-2.png' },
+      zalij3: { label: 'زليج 3', src: './zalijmaroc-3.png' },
+      zalij4: { label: 'زليج 4', src: './zalijmaroc-4.png' }
+    };
+
+    const FLAG_STORAGE_KEY = 'dama_piece_themes_v2';
+    const SCORE_STORAGE_KEY = 'dama_match_scores_v2';
+    const SYNC_STORAGE_KEY = 'dama_sync_snapshot_v3';
+    const NAMES_STORAGE_KEY = 'dama_player_names_v1';
+    const ARCHIVE_STORAGE_KEY = 'dama_match_archive_v1';
+    const FLIP_STORAGE_KEY = 'dama_board_flipped_v1';
+
+    function renderThemeMarkup(key) {
+      const t = PIECE_THEMES[key] || PIECE_THEMES.morocco;
+      const zoomClass =
+        key === 'morocco' ? ' class="zoom-morocco"' :
+        key === 'manchestercity' ? ' class="zoom-city"' : '';
+      return `<img${zoomClass} src="${t.src}" alt="${t.label}" loading="lazy" onerror="this.style.opacity='0.35'" />`;
+    }
+
+    function getRoomId() {
+      const params = new URLSearchParams(window.location.search);
+      let room = (params.get('room') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+      if (!room) {
+        room = Math.random().toString(36).slice(2, 8).toUpperCase();
+        const url = new URL(window.location.href);
+        url.searchParams.set('room', room);
+        history.replaceState(null, '', url.toString());
+      }
+      return room;
+    }
+
+    const roomId = getRoomId();
+    const clientId = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    const channel = ('BroadcastChannel' in window) ? new BroadcastChannel(`dama_room_${roomId}`) : null;
+
+    let db = null;
+    let roomRef = null;
+    let onlineReady = false;
+    try {
+      const app = initializeApp(firebaseConfig);
+      db = getDatabase(app);
+      roomRef = ref(db, `rooms/${roomId}`);
+      onlineReady = true;
+    } catch {
+      onlineReady = false;
+    }
+
+    function loadPieceThemes() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(FLAG_STORAGE_KEY) || '{}');
+        return {
+          p1: PIECE_THEMES[saved.p1] ? saved.p1 : 'morocco',
+          p2: PIECE_THEMES[saved.p2] ? saved.p2 : 'algeria'
+        };
+      } catch {
+        return { p1: 'morocco', p2: 'algeria' };
+      }
+    }
+
+    function savePieceThemes(t) { localStorage.setItem(FLAG_STORAGE_KEY, JSON.stringify(t)); }
+
+    function loadNames() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(NAMES_STORAGE_KEY) || '{}');
+        return {
+          p1: (saved.p1 || 'اللاعب 1').trim() || 'اللاعب 1',
+          p2: (saved.p2 || 'اللاعب 2').trim() || 'اللاعب 2'
+        };
+      } catch {
+        return { p1: 'اللاعب 1', p2: 'اللاعب 2' };
+      }
+    }
+
+    function saveNames(n) { localStorage.setItem(NAMES_STORAGE_KEY, JSON.stringify(n)); }
+
+    function loadScores() {
+      try {
+        const s = JSON.parse(localStorage.getItem(SCORE_STORAGE_KEY) || '{}');
+        return {
+          p1: Number.isFinite(s.p1) ? Math.max(0, s.p1) : 0,
+          p2: Number.isFinite(s.p2) ? Math.max(0, s.p2) : 0
+        };
+      } catch {
+        return { p1: 0, p2: 0 };
+      }
+    }
+
+    function saveScores(s) { localStorage.setItem(SCORE_STORAGE_KEY, JSON.stringify(s)); }
+
+    function loadArchive() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(ARCHIVE_STORAGE_KEY) || '[]');
+        return Array.isArray(arr) ? arr : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveArchive(arr) { localStorage.setItem(ARCHIVE_STORAGE_KEY, JSON.stringify(arr)); }
+
+    function loadFlipped() {
+      try { return localStorage.getItem(FLIP_STORAGE_KEY) === '1'; } catch { return false; }
+    }
+
+    function saveFlipped(v) {
+      try { localStorage.setItem(FLIP_STORAGE_KEY, v ? '1' : '0'); } catch {}
+    }
+
+    let themes = loadPieceThemes();
+    let names = loadNames();
+    let scores = loadScores();
+    let archive = loadArchive();
+    let boardFlipped = loadFlipped();
+    let soundEnabled = true;
+    let audioCtx = null;
+    let revision = 0;
+
+    function playTone(freq, duration = 0.09) {
+      if (!soundEnabled) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch {}
+    }
+
+    function createInitialBoard() {
+      const board = Array.from({ length: 8 }, () => Array(8).fill(null));
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if ((r + c) % 2 === 1) {
+            if (r < 3) board[r][c] = { player: 2, king: false };
+            if (r > 4) board[r][c] = { player: 1, king: false };
+          }
+        }
+      }
+      return board;
+    }
+
+    let state = {
+      board: createInitialBoard(),
+      turn: 1,
+      selected: null,
+      lockedPiece: null,
+      lastMove: null,
+      history: [],
+      gameOver: false,
+      scoredWinner: null
+    };
+
+    function normalizeBoard(rawBoard) {
+      const board = Array.from({ length: 8 }, () => Array(8).fill(null));
+      if (!Array.isArray(rawBoard)) return board;
+      for (let r = 0; r < 8; r++) {
+        const row = rawBoard[r];
+        if (!Array.isArray(row)) continue;
+        for (let c = 0; c < 8; c++) {
+          const cell = row[c];
+          if (cell && (cell.player === 1 || cell.player === 2)) {
+            board[r][c] = { player: cell.player, king: Boolean(cell.king) };
+          }
+        }
+      }
+      return board;
+    }
+
+    function serializeBoard(board) { return JSON.stringify(normalizeBoard(board)); }
+
+    function parseBoardFromPayload(rawState) {
+      if (!rawState) return null;
+      try {
+        if (typeof rawState.boardJson === 'string') return normalizeBoard(JSON.parse(rawState.boardJson));
+        if (Array.isArray(rawState.board)) return normalizeBoard(rawState.board);
+      } catch {}
+      return null;
+    }
+
+    function buildPayload() {
+      return {
+        revision,
+        sender: clientId,
+        updatedAt: Date.now(),
+        themes,
+        names,
+        scores,
+        archive: archive.slice(-100),
+        state: {
+          boardJson: serializeBoard(state.board),
+          turn: state.turn,
+          lockedPiece: Array.isArray(state.lockedPiece) ? state.lockedPiece : null,
+          lastMove: state.lastMove || null,
+          gameOver: state.gameOver,
+          scoredWinner: state.scoredWinner
+        }
+      };
+    }
+
+    function broadcastSync() {
+      const payload = buildPayload();
+      if (!onlineReady && channel) channel.postMessage(payload);
+      if (onlineReady && roomRef) set(roomRef, payload).catch(() => {});
+    }
+
+    function writeLocalSnapshot() {
+      try {
+        localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify({
+          revision,
+          state: {
+            boardJson: serializeBoard(state.board),
+            turn: state.turn,
+            lockedPiece: state.lockedPiece,
+            lastMove: state.lastMove,
+            history: state.history.slice(-25),
+            gameOver: state.gameOver,
+            scoredWinner: state.scoredWinner
+          }
+        }));
+      } catch {}
+    }
+
+    function persistSnapshot(notify = true) {
+      revision += 1;
+      writeLocalSnapshot();
+      if (notify) broadcastSync();
+    }
+
+    function restoreSnapshot() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(SYNC_STORAGE_KEY) || 'null');
+        if (!raw || !raw.state) return;
+        const parsedBoard = parseBoardFromPayload(raw.state);
+        if (!parsedBoard) return;
+        revision = Number(raw.revision) || 0;
+        state = {
+          board: parsedBoard,
+          turn: raw.state.turn === 2 ? 2 : 1,
+          selected: null,
+          lockedPiece: Array.isArray(raw.state.lockedPiece) ? raw.state.lockedPiece : null,
+          lastMove: raw.state.lastMove || null,
+          history: Array.isArray(raw.state.history) ? raw.state.history : [],
+          gameOver: Boolean(raw.state.gameOver),
+          scoredWinner: raw.state.scoredWinner === 1 || raw.state.scoredWinner === 2 ? raw.state.scoredWinner : null
+        };
+      } catch {}
+    }
+
+    function applyRemotePayload(data) {
+      if (!data || typeof data.revision !== 'number') return;
+      if (data.revision < revision) return;
+      if (data.revision === revision && data.sender === clientId) return;
+
+      revision = data.revision;
+
+      if (data.themes) {
+        themes = {
+          p1: PIECE_THEMES[data.themes.p1] ? data.themes.p1 : themes.p1,
+          p2: PIECE_THEMES[data.themes.p2] ? data.themes.p2 : themes.p2
+        };
+        savePieceThemes(themes);
+        document.getElementById('flag-p1').value = themes.p1;
+        document.getElementById('flag-p2').value = themes.p2;
+      }
+
+      if (data.names) {
+        names = {
+          p1: (data.names.p1 || names.p1).trim() || 'اللاعب 1',
+          p2: (data.names.p2 || names.p2).trim() || 'اللاعب 2'
+        };
+        saveNames(names);
+      }
+
+      if (data.scores) {
+        scores = {
+          p1: Number.isFinite(data.scores.p1) ? Math.max(0, data.scores.p1) : scores.p1,
+          p2: Number.isFinite(data.scores.p2) ? Math.max(0, data.scores.p2) : scores.p2
+        };
+        saveScores(scores);
+      }
+
+      if (Array.isArray(data.archive)) {
+        archive = data.archive;
+        saveArchive(archive);
+      }
+
+      if (data.state) {
+        const parsedBoard = parseBoardFromPayload(data.state);
+        if (parsedBoard) {
+          state = {
+            ...state,
+            board: parsedBoard,
+            turn: data.state.turn === 2 ? 2 : 1,
+            lockedPiece: Array.isArray(data.state.lockedPiece) ? data.state.lockedPiece : null,
+            lastMove: data.state.lastMove || null,
+            gameOver: Boolean(data.state.gameOver),
+            scoredWinner: data.state.scoredWinner === 1 || data.state.scoredWinner === 2 ? data.state.scoredWinner : null,
+            selected: null
+          };
+          writeLocalSnapshot();
+        }
+      }
+
+      renderAll();
+    }
+
+    function recordMatchInArchive(winnerPlayer) {
+      const now = new Date();
+      const dateKey = now.toISOString().slice(0, 10);
+      const stamp = now.toLocaleString('ar-MA', { dateStyle: 'short', timeStyle: 'short' });
+      const sameDayCount = archive.filter(item => item.dateKey === dateKey).length + 1;
+
+      archive.unshift({
+        dateKey,
+        stamp,
+        name1: names.p1,
+        name2: names.p2,
+        matchesCount: sameDayCount,
+        scoreText: `${scores.p1}#${scores.p2}`,
+        winner: winnerPlayer
+      });
+      archive = archive.slice(0, 100);
+      saveArchive(archive);
+    }
+
+    function renderArchiveTable() {
+      const tbody = document.getElementById('archive-body');
+      if (!archive.length) {
+        tbody.innerHTML = '<tr><td colspan="5">لا توجد نتائج مسجلة بعد</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = archive.map(row => {
+        const c1 = row.winner === 1 ? 'win-name' : row.winner === 2 ? 'lose-name' : 'draw-name';
+        const c2 = row.winner === 2 ? 'win-name' : row.winner === 1 ? 'lose-name' : 'draw-name';
+        return `
+          <tr>
+            <td>${row.stamp}</td>
+            <td class="${c1}">${row.name1}</td>
+            <td>${row.matchesCount}</td>
+            <td>${row.scoreText}</td>
+            <td class="${c2}">${row.name2}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function cloneBoard(b) { return b.map(row => row.map(cell => (cell ? { ...cell } : null))); }
+    function inBounds(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
+
+    function getCapturesForPiece(board, r, c) {
+      const piece = board[r][c];
+      if (!piece) return [];
+      const dirs = piece.king
+        ? [[-1,-1], [-1,1], [1,-1], [1,1]]
+        : piece.player === 1 ? [[-1,-1], [-1,1]] : [[1,-1], [1,1]];
+
+      const moves = [];
+      for (const [dr, dc] of dirs) {
+        if (!piece.king) {
+          const mr = r + dr, mc = c + dc;
+          const tr = r + dr * 2, tc = c + dc * 2;
+          if (inBounds(tr, tc) && board[mr][mc] && board[mr][mc].player !== piece.player && !board[tr][tc]) {
+            moves.push({ from: [r, c], to: [tr, tc], capture: [mr, mc] });
+          }
+        } else {
+          let nr = r + dr, nc = c + dc, foundEnemy = null;
+          while (inBounds(nr, nc)) {
+            const cell = board[nr][nc];
+            if (!cell) {
+              if (foundEnemy) moves.push({ from: [r, c], to: [nr, nc], capture: foundEnemy });
+            } else {
+              if (cell.player === piece.player || foundEnemy) break;
+              foundEnemy = [nr, nc];
+            }
+            nr += dr; nc += dc;
+          }
+        }
+      }
+      return moves;
+    }
+
+    function getSimpleMovesForPiece(board, r, c) {
+      const piece = board[r][c];
+      if (!piece) return [];
+      const dirs = piece.king
+        ? [[-1,-1], [-1,1], [1,-1], [1,1]]
+        : piece.player === 1 ? [[-1,-1], [-1,1]] : [[1,-1], [1,1]];
+
+      const moves = [];
+      for (const [dr, dc] of dirs) {
+        if (!piece.king) {
+          const tr = r + dr, tc = c + dc;
+          if (inBounds(tr, tc) && !board[tr][tc]) moves.push({ from: [r, c], to: [tr, tc], capture: null });
+        } else {
+          let nr = r + dr, nc = c + dc;
+          while (inBounds(nr, nc) && !board[nr][nc]) {
+            moves.push({ from: [r, c], to: [nr, nc], capture: null });
+            nr += dr; nc += dc;
+          }
+        }
+      }
+      return moves;
+    }
+
+    function getMandatoryCaptures(board, player, lockedPiece) {
+      if (lockedPiece) return getCapturesForPiece(board, lockedPiece[0], lockedPiece[1]);
+      const all = [];
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if (board[r][c]?.player === player) all.push(...getCapturesForPiece(board, r, c));
+        }
+      }
+      return all;
+    }
+
+    function getLegalMovesForPiece(r, c) {
+      if (state.gameOver) return [];
+      const piece = state.board[r][c];
+      if (!piece || piece.player !== state.turn) return [];
+      const mandatory = getMandatoryCaptures(state.board, state.turn, state.lockedPiece);
+      if (mandatory.length > 0) return mandatory.filter(m => m.from[0] === r && m.from[1] === c);
+      if (state.lockedPiece) return [];
+      return getSimpleMovesForPiece(state.board, r, c);
+    }
+
+    function hasAnyLegalMove(board, player) {
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if (board[r][c]?.player === player) {
+            if (getCapturesForPiece(board, r, c).length > 0 || getSimpleMovesForPiece(board, r, c).length > 0) return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function countPieces(board, player) {
+      let n = 0;
+      for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (board[r][c]?.player === player) n++;
+      return n;
+    }
+
+    function applyMove(move) {
+      state.history.push({
+        board: cloneBoard(state.board),
+        turn: state.turn,
+        lockedPiece: state.lockedPiece ? [...state.lockedPiece] : null,
+        lastMove: state.lastMove ? { from: [...state.lastMove.from], to: [...state.lastMove.to] } : null,
+        gameOver: state.gameOver,
+        scoredWinner: state.scoredWinner
+      });
+
+      const [fr, fc] = move.from, [tr, tc] = move.to;
+      const piece = state.board[fr][fc];
+      state.board[fr][fc] = null;
+      state.board[tr][tc] = piece;
+      state.lastMove = { from: [fr, fc], to: [tr, tc] };
+
+      let captured = false;
+      if (move.capture) {
+        const [cr, cc] = move.capture;
+        state.board[cr][cc] = null;
+        captured = true;
+      }
+
+      let promoted = false;
+      if (!piece.king && ((piece.player === 1 && tr === 0) || (piece.player === 2 && tr === 7))) {
+        piece.king = true;
+        promoted = true;
+      }
+
+      if (captured && getCapturesForPiece(state.board, tr, tc).length > 0) {
+        state.lockedPiece = [tr, tc];
+        state.selected = [tr, tc];
+        playTone(620, 0.11);
+        persistSnapshot();
+        renderAll();
+        return;
+      }
+
+      state.lockedPiece = null;
+      state.selected = null;
+      const finishedPlayer = state.turn;
+      const opp = finishedPlayer === 1 ? 2 : 1;
+      state.turn = opp;
+      playTone(promoted ? 880 : captured ? 540 : 380, 0.1);
+
+      if (countPieces(state.board, opp) === 0 || !hasAnyLegalMove(state.board, opp)) {
+        state.gameOver = true;
+        if (state.scoredWinner === null) {
+          state.scoredWinner = finishedPlayer;
+          if (finishedPlayer === 1) scores.p1 += 1;
+          else scores.p2 += 1;
+          saveScores(scores);
+          recordMatchInArchive(finishedPlayer);
+        }
+      }
+
+      persistSnapshot();
+      renderAll();
+    }
+
+    function onSquareClick(r, c) {
+      if (state.gameOver) return;
+      const legalForSelected = state.selected ? getLegalMovesForPiece(state.selected[0], state.selected[1]) : [];
+      const chosenMove = legalForSelected.find(m => m.to[0] === r && m.to[1] === c);
+      if (chosenMove) { applyMove(chosenMove); return; }
+      if (state.lockedPiece) return;
+
+      const piece = state.board[r][c];
+      if (piece && piece.player === state.turn && getLegalMovesForPiece(r, c).length > 0) {
+        state.selected = [r, c];
+        renderBoard();
+      }
+    }
+
+    function renderPlayersAndStatus() {
+      document.getElementById('mini-1').innerHTML = renderThemeMarkup(themes.p1);
+      document.getElementById('mini-2').innerHTML = renderThemeMarkup(themes.p2);
+
+      const inp1 = document.getElementById('name-input-1');
+      const inp2 = document.getElementById('name-input-2');
+      if (document.activeElement !== inp1) inp1.value = names.p1;
+      if (document.activeElement !== inp2) inp2.value = names.p2;
+
+      document.getElementById('score-1').textContent = scores.p1;
+      document.getElementById('score-2').textContent = scores.p2;
+
+      document.getElementById('slot-1').classList.toggle('active', state.turn === 1 && !state.gameOver);
+      document.getElementById('slot-2').classList.toggle('active', state.turn === 2 && !state.gameOver);
+    }
+
+    function renderBoard() {
+      const boardEl = document.getElementById('board');
+      boardEl.innerHTML = '';
+
+      const mandatory = state.gameOver ? [] : getMandatoryCaptures(state.board, state.turn, state.lockedPiece);
+      const forcedSet = new Set(mandatory.map(m => `${m.from[0]},${m.from[1]}`));
+      const legalMoves = state.selected ? getLegalMovesForPiece(state.selected[0], state.selected[1]) : [];
+
+      for (let vi = 0; vi < 8; vi++) {
+        for (let vj = 0; vj < 8; vj++) {
+          const r = boardFlipped ? 7 - vi : vi;
+          const c = boardFlipped ? 7 - vj : vj;
+
+          const sq = document.createElement('div');
+          sq.className = `sq ${(r + c) % 2 === 1 ? 'dark' : 'light'}`;
+          sq.setAttribute('role', 'gridcell');
+
+          if (state.lastMove && (
+            (state.lastMove.from[0] === r && state.lastMove.from[1] === c) ||
+            (state.lastMove.to[0] === r && state.lastMove.to[1] === c)
+          )) sq.classList.add('last-move');
+
+          const moveHere = legalMoves.find(m => m.to[0] === r && m.to[1] === c);
+          if (moveHere) sq.classList.add(moveHere.capture ? 'valid-capture' : 'valid-move');
+
+          const piece = state.board[r][c];
+          if (piece) {
+            const pEl = document.createElement('div');
+            pEl.className = 'piece';
+            if (piece.king) pEl.classList.add('king');
+            if (piece.player === state.turn && forcedSet.has(`${r},${c}`)) pEl.classList.add('forced');
+            if (state.selected && state.selected[0] === r && state.selected[1] === c) pEl.classList.add('selected');
+
+            const themeKey = piece.player === 1 ? themes.p1 : themes.p2;
+            pEl.innerHTML = renderThemeMarkup(themeKey);
+
+            if (piece.king) {
+              const crown = document.createElement('div');
+              crown.className = 'crown';
+              crown.textContent = '♔';
+              pEl.appendChild(crown);
+            }
+            sq.appendChild(pEl);
+          }
+
+          sq.addEventListener('click', () => onSquareClick(r, c));
+          boardEl.appendChild(sq);
+        }
+      }
+
+      document.getElementById('btn-undo').disabled = state.history.length === 0;
+    }
+
+    function renderAll() { renderPlayersAndStatus(); renderBoard(); }
+
+    function initFlagPickers() {
+      const sel1 = document.getElementById('flag-p1');
+      const sel2 = document.getElementById('flag-p2');
+      const entries = Object.entries(PIECE_THEMES);
+
+      sel1.innerHTML = entries.map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('');
+      sel2.innerHTML = entries.map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('');
+
+      sel1.value = themes.p1;
+      sel2.value = themes.p2;
+
+      const onChange = (changed) => {
+        let p1 = sel1.value, p2 = sel2.value;
+        if (p1 === p2) {
+          const keys = Object.keys(PIECE_THEMES);
+          const fallback = keys.find(k => k !== (changed === 'p1' ? p1 : p2)) || 'morocco';
+          if (changed === 'p1') { p2 = fallback; sel2.value = p2; }
+          else { p1 = fallback; sel1.value = p1; }
+        }
+        themes = { p1, p2 };
+        savePieceThemes(themes);
+        renderAll();
+        broadcastSync();
+      };
+
+      sel1.addEventListener('change', () => onChange('p1'));
+      sel2.addEventListener('change', () => onChange('p2'));
+
+      const inp1 = document.getElementById('name-input-1');
+      const inp2 = document.getElementById('name-input-2');
+      inp1.addEventListener('input', () => {
+        names.p1 = inp1.value.trim() || 'اللاعب 1';
+        saveNames(names);
+        broadcastSync();
+      });
+      inp2.addEventListener('input', () => {
+        names.p2 = inp2.value.trim() || 'اللاعب 2';
+        saveNames(names);
+        broadcastSync();
+      });
+    }
+
+    if (channel) {
+      channel.onmessage = (ev) => {
+        if (!onlineReady) applyRemotePayload(ev.data);
+      };
+    }
+
+    if (onlineReady && roomRef) {
+      get(roomRef)
+        .then((snap) => {
+          if (snap.exists()) applyRemotePayload(snap.val());
+          else broadcastSync();
+        })
+        .catch(() => {});
+
+      onValue(roomRef, (snap) => {
+        if (snap.exists()) applyRemotePayload(snap.val());
+      });
+    }
+
+    document.getElementById('btn-flip').addEventListener('click', () => {
+      boardFlipped = !boardFlipped;
+      saveFlipped(boardFlipped);
+      renderBoard();
+    });
+
+    const modal = document.getElementById('settings-modal');
+    const pinModal = document.getElementById('pin-modal');
+    const archiveModal = document.getElementById('archive-modal');
+    const pinInput = document.getElementById('pin-input');
+    const pinNote = document.getElementById('pin-note');
+
+    function openSettingsModal() {
+      const mode = onlineReady ? 'أونلاين (Firebase)' : 'محلي فقط';
+      document.getElementById('room-note').textContent = `الغرفة: ${roomId} • ${mode}`;
+      modal.classList.add('open');
+    }
+
+    function isSettingsUnlocked() {
+      try { return localStorage.getItem(PIN_UNLOCK_KEY) === '1'; } catch { return false; }
+    }
+
+    document.getElementById('btn-settings').addEventListener('click', () => {
+      if (isSettingsUnlocked()) { openSettingsModal(); return; }
+      pinInput.value = '';
+      pinNote.textContent = 'أدخل الرمز السري لفتح الإعدادات';
+      pinModal.classList.add('open');
+      setTimeout(() => pinInput.focus(), 50);
+    });
+
+    function verifyPin() {
+      if (pinInput.value.trim() === SETTINGS_PIN) {
+        try { localStorage.setItem(PIN_UNLOCK_KEY, '1'); } catch {}
+        pinModal.classList.remove('open');
+        openSettingsModal();
+      } else {
+        pinNote.textContent = 'الرمز غير صحيح';
+        pinInput.select();
+      }
+    }
+
+    document.getElementById('btn-unlock-pin').addEventListener('click', verifyPin);
+    pinInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') verifyPin(); });
+    document.getElementById('btn-close-pin').addEventListener('click', () => pinModal.classList.remove('open'));
+    pinModal.addEventListener('click', (e) => { if (e.target === pinModal) pinModal.classList.remove('open'); });
+
+    document.getElementById('btn-lock-settings').addEventListener('click', () => {
+      try { localStorage.removeItem(PIN_UNLOCK_KEY); } catch {}
+      modal.classList.remove('open');
+    });
+
+    document.getElementById('btn-close-settings').addEventListener('click', () => modal.classList.remove('open'));
+    modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('open'); });
+
+    document.getElementById('btn-archive').addEventListener('click', () => {
+      renderArchiveTable();
+      archiveModal.classList.add('open');
+    });
+    document.getElementById('btn-close-archive').addEventListener('click', () => archiveModal.classList.remove('open'));
+    archiveModal.addEventListener('click', (e) => { if (e.target === archiveModal) archiveModal.classList.remove('open'); });
+
+    document.getElementById('btn-clear-archive').addEventListener('click', () => {
+      archive = [];
+      saveArchive(archive);
+      renderArchiveTable();
+      broadcastSync();
+    });
+
+    document.getElementById('btn-copy-link').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        document.getElementById('room-note').textContent = `تم نسخ رابط الغرفة ${roomId}`;
+      } catch {
+        document.getElementById('room-note').textContent = `الغرفة: ${roomId}`;
+      }
+    });
+
+    document.getElementById('btn-reset-scores').addEventListener('click', () => {
+      scores = { p1: 0, p2: 0 };
+      saveScores(scores);
+      renderPlayersAndStatus();
+      broadcastSync();
+    });
+
+    document.getElementById('btn-restart').addEventListener('click', () => {
+      state = { board: createInitialBoard(), turn: 1, selected: null, lockedPiece: null, lastMove: null, history: [], gameOver: false, scoredWinner: null };
+      persistSnapshot();
+      renderAll();
+      modal.classList.remove('open');
+    });
+
+    document.getElementById('btn-undo').addEventListener('click', () => {
+      const prev = state.history.pop();
+      if (!prev) return;
+      state.board = prev.board;
+      state.turn = prev.turn;
+      state.lockedPiece = prev.lockedPiece;
+      state.lastMove = prev.lastMove || null;
+      state.gameOver = prev.gameOver;
+      state.scoredWinner = prev.scoredWinner ?? null;
+      state.selected = null;
+      persistSnapshot();
+      renderAll();
+    });
+
+    document.getElementById('btn-sound').addEventListener('click', (e) => {
+      soundEnabled = !soundEnabled;
+      e.currentTarget.textContent = `الصوت: ${soundEnabled ? 'تشغيل' : 'إيقاف'}`;
+    });
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    restoreSnapshot();
+    initFlagPickers();
+    renderAll();
+  </script>
+</body>
+</html>
