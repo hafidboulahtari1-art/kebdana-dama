@@ -336,13 +336,14 @@
     .archive-wrap {
       overflow: auto;
       border-radius: 12px;
-      border: 1px solid rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.18);
       background: #0f172a;
     }
 
     table.archive-table {
       width: 100%;
-      border-collapse: collapse;
+      border-collapse: separate;
+      border-spacing: 0;
       font-size: 0.82rem;
       text-align: center;
     }
@@ -350,8 +351,18 @@
     table.archive-table th,
     table.archive-table td {
       padding: 8px 6px;
-      border-bottom: 1px solid rgba(255,255,255,0.08);
+      border-bottom: 1px solid rgba(255,255,255,0.14);
+      border-left: 1px solid rgba(255,255,255,0.14);
       white-space: nowrap;
+    }
+
+    table.archive-table th:last-child,
+    table.archive-table td:last-child {
+      border-left: none;
+    }
+
+    table.archive-table tbody tr:last-child td {
+      border-bottom: none;
     }
 
     table.archive-table th {
@@ -360,6 +371,7 @@
       font-weight: 700;
       position: sticky;
       top: 0;
+      z-index: 1;
     }
 
     .win-name { color: var(--win); font-weight: 800; }
@@ -370,7 +382,6 @@
 <body>
   <div class="stage">
     <div class="top-bar">
-      <button id="btn-flip" class="settings-btn" type="button">قلب الرقعة</button>
       <button id="btn-settings" class="settings-btn" type="button">الإعدادات</button>
     </div>
 
@@ -441,10 +452,10 @@
           <thead>
             <tr>
               <th>التاريخ والتوقيت</th>
-              <th>الاسم 1</th>
+              <th>الاسم الأول</th>
+              <th>الاسم الثاني</th>
               <th>عدد المقابلات</th>
               <th>النتيجة</th>
-              <th>الاسم 2</th>
             </tr>
           </thead>
           <tbody id="archive-body"></tbody>
@@ -485,7 +496,9 @@
       manchestercity: { label: 'مانشستر سيتي', src: './manchestercity.png' },
       psg: { label: 'باريس سان جيرمان', src: './psg.png' },
       berkan: { label: 'نهضة بركان', src: './berkan.png' },
+      zalij1: { label: 'زليج 1', src: './zalijmaroc-1.png' },
       zalij2: { label: 'زليج 2', src: './zalijmaroc-2.png' },
+      zalij3: { label: 'زليج 3', src: './zalijmaroc-3.png' },
       zalij4: { label: 'زليج 4', src: './zalijmaroc-4.png' }
     };
 
@@ -494,7 +507,6 @@
     const SYNC_STORAGE_KEY = 'dama_sync_snapshot_v3';
     const NAMES_STORAGE_KEY = 'dama_player_names_v1';
     const ARCHIVE_STORAGE_KEY = 'dama_match_archive_v1';
-    const FLIP_STORAGE_KEY = 'dama_board_flipped_v1';
 
     function renderThemeMarkup(key) {
       const t = PIECE_THEMES[key] || PIECE_THEMES.morocco;
@@ -585,19 +597,10 @@
 
     function saveArchive(arr) { localStorage.setItem(ARCHIVE_STORAGE_KEY, JSON.stringify(arr)); }
 
-    function loadFlipped() {
-      try { return localStorage.getItem(FLIP_STORAGE_KEY) === '1'; } catch { return false; }
-    }
-
-    function saveFlipped(v) {
-      try { localStorage.setItem(FLIP_STORAGE_KEY, v ? '1' : '0'); } catch {}
-    }
-
     let themes = loadPieceThemes();
     let names = loadNames();
     let scores = loadScores();
     let archive = loadArchive();
-    let boardFlipped = loadFlipped();
     let soundEnabled = true;
     let audioCtx = null;
     let revision = 0;
@@ -830,9 +833,9 @@
           <tr>
             <td>${row.stamp}</td>
             <td class="${c1}">${row.name1}</td>
+            <td class="${c2}">${row.name2}</td>
             <td>${row.matchesCount}</td>
             <td>${row.scoreText}</td>
-            <td class="${c2}">${row.name2}</td>
           </tr>
         `;
       }).join('');
@@ -1032,11 +1035,8 @@
       const forcedSet = new Set(mandatory.map(m => `${m.from[0]},${m.from[1]}`));
       const legalMoves = state.selected ? getLegalMovesForPiece(state.selected[0], state.selected[1]) : [];
 
-      for (let vi = 0; vi < 8; vi++) {
-        for (let vj = 0; vj < 8; vj++) {
-          const r = boardFlipped ? 7 - vi : vi;
-          const c = boardFlipped ? 7 - vj : vj;
-
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
           const sq = document.createElement('div');
           sq.className = `sq ${(r + c) % 2 === 1 ? 'dark' : 'light'}`;
           sq.setAttribute('role', 'gridcell');
@@ -1139,12 +1139,6 @@
         if (snap.exists()) applyRemotePayload(snap.val());
       });
     }
-
-    document.getElementById('btn-flip').addEventListener('click', () => {
-      boardFlipped = !boardFlipped;
-      saveFlipped(boardFlipped);
-      renderBoard();
-    });
 
     const modal = document.getElementById('settings-modal');
     const pinModal = document.getElementById('pin-modal');
